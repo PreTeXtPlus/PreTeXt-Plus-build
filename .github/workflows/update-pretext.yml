@@ -102,6 +102,27 @@ jobs:
         if: steps.pin.outputs.changed == 'true'
         run: python scripts/smoke_test.py
 
+      # PyPI's package index may be cached for up to 10 minutes
+      # (cache-control: max-age=600), so a deploy that starts sooner after the
+      # upload can get an index without this version and fail to install it.
+      # Merging triggers the deploy, so hold the merge until 15 minutes after
+      # the upload.
+      - name: Wait for PyPI index caches to expire
+        if: steps.pin.outputs.changed == 'true'
+        env:
+          VERSION: ${{ steps.cli.outputs.version }}
+        run: |
+          uploaded=$(curl -fsSL "https://pypi.org/pypi/pretext/$VERSION/json" \
+            | jq -r '[.urls[].upload_time_iso_8601] | max')
+          ready=$(( $(date -d "$uploaded" +%s) + 15 * 60 ))
+          wait=$(( ready - $(date +%s) ))
+          if [ "$wait" -gt 0 ]; then
+            echo "pretext $VERSION uploaded at $uploaded; waiting ${wait}s before merging"
+            sleep "$wait"
+          else
+            echo "pretext $VERSION uploaded at $uploaded; no wait needed"
+          fi
+
       # main only accepts changes through a pull request, so open one for the
       # pin and merge it straight away.
       - name: Open and merge pull request
