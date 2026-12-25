@@ -1,7 +1,7 @@
 flask
 flask-cors
 gunicorn
-pretext==2.59.0
+pretext==2.60.0
 prefig[pycairo]
 
 pypandoc_binary
